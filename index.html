@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#102b46">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="草野球成績">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<title>草野球 成績管理</title>
+<style>
+:root{--navy:#102b46;--blue:#1769aa;--bg:#f2f5f8;--line:#dbe2e9;--ink:#182533;--muted:#627181;--green:#16794b;--red:#b43b3b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+header{background:var(--navy);color:white;padding:calc(16px + env(safe-area-inset-top)) 16px 16px;position:sticky;top:0;z-index:5}
+header h1{font-size:20px;margin:0 0 4px}header p{margin:0;color:#d6e4f0;font-size:12px}
+nav{display:flex;gap:6px;overflow:auto;padding:10px;background:white;position:sticky;top:70px;z-index:4;border-bottom:1px solid var(--line)}
+nav button{white-space:nowrap;border:0;background:#edf2f6;color:#28445e;border-radius:20px;padding:9px 13px;font-weight:700}
+nav button.active{background:var(--blue);color:white}
+main{max-width:900px;margin:auto;padding:14px}
+.panel{display:none}.panel.active{display:block}
+.card{background:white;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 2px 8px #12283a08}
+h2{font-size:18px;margin:0 0 12px}h3{font-size:15px;margin:14px 0 8px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
+input,select,textarea{width:100%;border:1px solid #cbd5df;border-radius:9px;padding:11px;font-size:16px;background:white;color:var(--ink);min-width:0}
+button{cursor:pointer;font-size:14px}
+.btn{border:0;border-radius:10px;padding:11px 14px;background:var(--blue);color:white;font-weight:700}
+.btn.secondary{background:#e9eff5;color:#28445e}.btn.danger{background:#fff0f0;color:var(--red)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.muted{color:var(--muted);font-size:12px;line-height:1.5}
+.statgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.stat{background:#f5f8fb;border-radius:10px;padding:10px}.stat b{display:block;font-size:21px;color:var(--navy)}.stat span{font-size:11px;color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:9px 7px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-size:11px}
+.tablewrap{overflow:auto}.empty{padding:18px;text-align:center;color:var(--muted);font-size:13px}
+.playerrow,.matchrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.pill{font-size:11px;border-radius:20px;background:#eaf2f9;color:#24547c;padding:4px 8px}
+.smallbtn{border:0;border-radius:8px;padding:7px 9px;background:#edf2f6;color:#29445d}
+hr{border:0;border-top:1px solid var(--line);margin:14px 0}
+@media(min-width:650px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.statgrid{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<header><h1>⚾ 草野球 成績管理</h1><p>1チーム・選手最大100人｜データはこの端末に保存</p></header>
+<nav id="tabs">
+<button class="active" data-tab="home">ホーム</button><button data-tab="players">選手</button><button data-tab="entry">試合入力</button><button data-tab="ranking">ランキング</button><button data-tab="backup">バックアップ</button>
+</nav>
+<main>
+<section id="home" class="panel active">
+<div class="card"><h2>チーム成績</h2><div class="statgrid" id="overview"></div></div>
+<div class="card"><h2>最近の試合</h2><div id="recent"></div></div>
+<div class="card"><h2>チームへのアドバイス</h2><div id="teamAdvice" class="muted"></div></div>
+</section>
+<section id="players" class="panel">
+<div class="card"><h2>選手登録</h2><div class="grid"><div><label>選手名</label><input id="playerName" placeholder="例：山田 太郎" maxlength="30"></div><div><label>背番号（任意）</label><input id="playerNumber" type="number" min="0" max="999" placeholder="例：10"></div></div><div class="actions"><button class="btn" id="addPlayer">選手を登録</button><span class="muted" id="playerCount"></span></div></div>
+<div class="card"><h2>登録選手一覧</h2><div id="playerList"></div></div>
+</section>
+<section id="entry" class="panel">
+<div class="card"><h2>試合を登録</h2><div class="grid"><div><label>試合日</label><input type="date" id="gameDate"></div><div><label>対戦相手</label><input id="opponent" placeholder="例：ブルースターズ"></div><div><label>自チーム得点</label><input type="number" min="0" id="teamRuns" value="0"></div><div><label>相手得点</label><input type="number" min="0" id="oppRuns" value="0"></div></div><div class="actions"><button class="btn" id="createGame">試合を作成</button></div><p class="muted">試合を作成した後、下の入力欄から選手ごとの打撃・投手成績を登録します。</p></div>
+<div class="card"><h2>成績入力</h2><div><label>対象試合</label><select id="gameSelect"></select></div><div class="grid" style="margin-top:10px"><div><label>選手</label><select id="recordPlayer"></select></div><div><label>記録種類</label><select id="recordType"><option value="bat">打撃成績</option><option value="pit">投手成績</option></select></div></div>
+<div id="batFields"><h3>打撃成績</h3><div class="grid" id="batInputs"></div></div>
+<div id="pitFields" style="display:none"><h3>投手成績</h3><div class="grid" id="pitInputs"></div><p class="muted">投球回は「アウト数」で入力します。例：5回2/3なら17アウト。</p></div>
+<div class="actions"><button class="btn" id="saveRecord">成績を保存</button></div></div>
+<div class="card"><h2>登録済み成績</h2><div id="gameRecords"></div></div>
+</section>
+<section id="ranking" class="panel">
+<div class="card"><h2>個人成績ランキング</h2><div class="grid"><div><label>部門</label><select id="rankType"><option value="avg">打率</option><option value="hits">安打</option><option value="hr">本塁打</option><option value="rbi">打点</option><option value="sb">盗塁</option><option value="era">防御率（低い順）</option><option value="wins">勝利</option><option value="so">奪三振</option><option value="saves">セーブ</option></select></div><div><label>対象</label><select id="rankScope"><option value="all">通算</option></select></div></div><div id="rankTable" style="margin-top:12px"></div></div>
+<div class="card"><h2>選手別アドバイス</h2><div><label>選手</label><select id="advicePlayer"></select></div><div id="playerAdvice" class="muted" style="margin-top:10px"></div></div>
+</section>
+<section id="backup" class="panel">
+<div class="card"><h2>データのバックアップ</h2><p class="muted">登録選手・試合・成績をJSONファイルに保存できます。機種変更やブラウザのデータ削除に備えて、定期的に保存してください。</p><div class="actions"><button class="btn" id="exportData">バックアップを書き出す</button><button class="btn secondary" id="importButton">バックアップを読み込む</button><input id="importFile" type="file" accept="application/json,.json" hidden></div></div>
+<div class="card"><h2>データについて</h2><p class="muted">データはこのiPhoneのブラウザ内に保存されます。Safariの履歴・Webサイトデータを消去するとデータが消える場合があります。大切な記録はJSONでバックアップしてください。</p><button class="btn danger" id="clearData">すべてのデータを削除</button></div>
+</section>
+<footer class="muted" style="text-align:center;padding:12px">草野球 成績管理｜端末内保存版</footer>
+</main>
+<script>
+const KEY='amateurBaseballStats_v1';
+let db=load();
+function blank(){return {players:[],games:[],records:[]}}
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||blank()}catch(e){return blank()}}
+function save(){localStorage.setItem(KEY,JSON.stringify(db));renderAll()}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function num(id){return Math.max(0,Number(document.getElementById(id).value)||0)}
+function fmt(n,d=3){return Number.isFinite(n)?n.toFixed(d):'—'}
+function playerName(id){return db.players.find(p=>p.id===id)?.name||'削除済み選手'}
+function totals(pid){let rs=db.records.filter(r=>r.playerId===pid),b=rs.filter(r=>r.type==='bat'),p=rs.filter(r=>r.type==='pit');let sum=(arr,k)=>arr.reduce((a,r)=>a+(Number(r[k])||0),0);
+let ab=sum(b,'ab'),h=sum(b,'h'),ipOuts=sum(p,'outs'),er=sum(p,'er');
+return {pa:sum(b,'pa'),ab,h,hr:sum(b,'hr'),rbi:sum(b,'rbi'),sb:sum(b,'sb'),bb:sum(b,'bb'),soBat:sum(b,'so'),avg:ab?h/ab:0,obp:(ab+sum(b,'bb')+sum(b,'hbp'))?(h+sum(b,'bb')+sum(b,'hbp'))/(ab+sum(b,'bb')+sum(b,'hbp')+sum(b,'sf')):0,era:ipOuts?er*27/ipOuts:null,outs:ipOuts,ip:Math.floor(ipOuts/3)+(ipOuts%3?'.'+(ipOuts%3===1?'1':'2'):''),wins:sum(p,'w'),losses:sum(p,'l'),saves:sum(p,'sv'),so:sum(p,'so'),pitH:sum(p,'h'),pitBB:sum(p,'bb')}}
+const batDefs=[['pa','打席'],['ab','打数'],['h','安打'],['d2','二塁打'],['d3','三塁打'],['hr','本塁打'],['rbi','打点'],['r','得点'],['bb','四球'],['hbp','死球'],['so','三振'],['sb','盗塁'],['cs','盗塁死'],['sf','犠飛'],['sh','犠打']];
+const pitDefs=[['outs','投球アウト数'],['h','被安打'],['er','自責点'],['bb','与四球'],['so','奪三振'],['hr','被本塁打'],['w','勝利'],['l','敗戦'],['sv','セーブ'],['hld','ホールド']];
+function makeFields(target,defs){document.getElementById(target).innerHTML=defs.map(([k,l])=>`<div><label>${l}</label><input type="number" min="0" step="1" id="f_${k}" value="0"></div>`).join('')}
+makeFields('batInputs',batDefs);makeFields('pitInputs',pitDefs);
+function fillSelect(id,items,placeholder){let el=document.getElementById(id),old=el.value;el.innerHTML=(placeholder?`<option value="">${placeholder}</option>`:'')+items.map(x=>`<option value="${esc(x.value)}">${esc(x.label)}</option>`).join('');if(items.some(x=>String(x.value)===old))el.value=old}
+function renderPlayers(){document.getElementById('playerCount').textContent=`${db.players.length}/100人`;
+document.getElementById('playerList').innerHTML=db.players.length?db.players.map(p=>`<div class="playerrow"><div><b>${esc(p.name)}</b> <span class="pill">${p.number!==''?'背番号 '+esc(p.number):'選手'}</span></div><button class="smallbtn" onclick="deletePlayer('${p.id}')">削除</button></div>`).join(''):'<div class="empty">選手がまだ登録されていません。</div>';
+let opts=db.players.map(p=>({value:p.id,label:(p.number!==''?'#'+p.number+' ':'')+p.name}));fillSelect('recordPlayer',opts,'選手を選択');fillSelect('advicePlayer',opts,'選手を選択')}
+function renderGames(){let opts=db.games.slice().reverse().map(g=>({value:g.id,label:`${g.date} vs ${g.opponent}`}));fillSelect('gameSelect',opts,'試合を選択');document.getElementById('recent').innerHTML=db.games.length?db.games.slice().reverse().slice(0,5).map(g=>`<div class="matchrow"><div><b>${esc(g.date)}　${esc(g.opponent)}</b><div class="muted">得点 ${g.runs} - ${g.oppRuns}</div></div><span class="pill">${db.records.filter(r=>r.gameId===g.id).length}件入力</span></div>`).join(''):'<div class="empty">試合データはまだありません。</div>';
+let gid=document.getElementById('gameSelect').value;let recs=db.records.filter(r=>r.gameId===gid);document.getElementById('gameRecords').innerHTML=recs.length?recs.map(r=>`<div class="playerrow"><div><b>${esc(playerName(r.playerId))}</b><div class="muted">${r.type==='bat'?'打撃':'投手'}｜${r.type==='bat'?`安打 ${r.h}・打点 ${r.rbi}・本塁打 ${r.hr}`:`投球 ${Math.floor(r.outs/3)}.${r.outs%3}回・奪三振 ${r.so}・自責点 ${r.er}`}</div></div><button class="smallbtn" onclick="deleteRecord('${r.id}')">削除</button></div>`).join(''):'<div class="empty">この試合の成績はまだありません。</div>'}
+function renderHome(){let t=db.players.map(p=>totals(p.id)),ab=t.reduce((a,x)=>a+x.ab,0),h=t.reduce((a,x)=>a+x.h,0),hr=t.reduce((a,x)=>a+x.hr,0),rbi=t.reduce((a,x)=>a+x.rbi,0);
+document.getElementById('overview').innerHTML=[['登録選手',db.players.length+'人'],['試合数',db.games.length+'試合'],['チーム安打',h+'本'],['チーム本塁打',hr+'本']].map(x=>`<div class="stat"><b>${x[1]}</b><span>${x[0]}</span></div>`).join('');
+let best=t.filter(x=>x.ab>=10).sort((a,b)=>b.avg-a.avg)[0];let advice=[];if(ab===0)advice.push('まずは試合と打撃成績を入力すると、チーム傾向を分析できます。');else{advice.push(`チーム打率は ${fmt(h/ab)} です。`);if(h/ab<.230)advice.push('打率向上には、ストライクを見極めて甘い球を強く振る練習がおすすめです。');else advice.push('安打が出ています。走塁や次打者へのつなぎも意識しましょう。');if(best)advice.push(`10打数以上では ${db.players.find(p=>totals(p.id).ab>=10&&totals(p.id).avg===best.avg)?.name||'選手'} 選手の打率が上位です。`);advice.push(`チーム打点は ${rbi} 点です。`)}
+document.getElementById('teamAdvice').innerHTML=advice.map(x=>'・'+esc(x)).join('<br>')}
+function renderRanking(){let type=document.getElementById('rankType').value;let rows=db.players.map(p=>({name:p.name,number:p.number,t:totals(p.id)}));let map={avg:['打率',x=>x.t.avg,x=>x.t.ab>=1],hits:['安打',x=>x.t.h,x=>x.t.ab>=1],hr:['本塁打',x=>x.t.hr,x=>x.t.ab>=1],rbi:['打点',x=>x.t.rbi,x=>x.t.ab>=1],sb:['盗塁',x=>x.t.sb,x=>x.t.ab>=1],era:['防御率',x=>x.t.era,x=>x.t.outs>=3],wins:['勝利',x=>x.t.wins,x=>x.t.outs>=1],so:['奪三振',x=>x.t.so,x=>x.t.outs>=1],saves:['セーブ',x=>x.t.saves,x=>x.t.outs>=1]};
+let [label,val,valid]=map[type],arr=rows.filter(valid).sort((a,b)=>type==='era'?val(a)-val(b):val(b)-val(a));document.getElementById('rankTable').innerHTML=arr.length?`<div class="tablewrap"><table><thead><tr><th>順位</th><th>選手</th><th>${label}</th></tr></thead><tbody>${arr.map((x,i)=>`<tr><td>${i+1}位</td><td>${esc(x.name)}</td><td>${type==='avg'||type==='era'?fmt(val(x),type==='avg'?3:2):val(x)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">ランキング対象の成績がありません。</div>'}
+function renderAdvice(){let id=document.getElementById('advicePlayer').value,p=db.players.find(x=>x.id===id);if(!p){document.getElementById('playerAdvice').textContent='選手を選択してください。';return}let t=totals(id),a=[];if(t.ab===0)a.push('打撃成績を入力すると打率や出塁率を分析できます。');else{a.push(`打率 ${fmt(t.avg)}、出塁率 ${fmt(t.obp)}、${t.h}安打です。`);if(t.avg<.200)a.push('まずはミートを優先し、コンパクトなスイングで芯に当てる練習がおすすめです。');else if(t.avg>=.300)a.push('高い打率を維持できています。得点圏での打撃や長打も意識しましょう。');if(t.so>t.h&&t.so>=5)a.push('三振が安打を上回っています。追い込まれる前の積極性と、2ストライク後のコンタクトを練習しましょう。');if(t.sb>0)a.push(`盗塁 ${t.sb}個。スタートの判断と帰塁も継続して磨きましょう。`)}
+if(t.outs>0){a.push(`投手成績：${t.ip}回、防御率 ${fmt(t.era,2)}、奪三振 ${t.so}。`);if(t.era>5)a.push('防御率改善には、先頭打者への四球を減らし、守備でアウトを取れるカウントを作ることが有効です。');if(t.pitBB>t.so)a.push('与四球が多めです。フォームの再現性とストライク先行を意識しましょう。')}document.getElementById('playerAdvice').innerHTML=a.map(x=>'・'+esc(x)).join('<br>')}
+function renderAll(){renderPlayers();renderGames();renderHome();renderRanking();renderAdvice()}
+function deletePlayer(id){if(!confirm('この選手を削除しますか？過去の成績記録は残ります。'))return;db.players=db.players.filter(p=>p.id!==id);save()}
+function deleteRecord(id){if(!confirm('この成績を削除しますか？'))return;db.records=db.records.filter(r=>r.id!==id);save()}
+document.getElementById('addPlayer').onclick=()=>{let name=document.getElementById('playerName').value.trim();if(!name)return alert('選手名を入力してください。');if(db.players.length>=100)return alert('選手登録は最大100人です。');if(db.players.some(p=>p.name===name))return alert('同じ名前の選手が登録されています。');db.players.push({id:crypto.randomUUID(),name,number:document.getElementById('playerNumber').value});document.getElementById('playerName').value='';document.getElementById('playerNumber').value='';save()};
+document.getElementById('createGame').onclick=()=>{let date=document.getElementById('gameDate').value,op=document.getElementById('opponent').value.trim();if(!date||!op)return alert('試合日と対戦相手を入力してください。');db.games.push({id:crypto.randomUUID(),date,opponent:op,runs:num('teamRuns'),oppRuns:num('oppRuns')});save();document.getElementById('opponent').value='';alert('試合を登録しました。')};
+document.getElementById('recordType').onchange=e=>{let bat=e.target.value==='bat';document.getElementById('batFields').style.display=bat?'block':'none';document.getElementById('pitFields').style.display=bat?'none':'block'};
+document.getElementById('gameSelect').onchange=renderGames;
+document.getElementById('saveRecord').onclick=()=>{let gameId=document.getElementById('gameSelect').value,playerId=document.getElementById('recordPlayer').value,type=document.getElementById('recordType').value;if(!gameId||!playerId)return alert('対象試合と選手を選択してください。');let defs=type==='bat'?batDefs:pitDefs,obj={id:crypto.randomUUID(),gameId,playerId,type};defs.forEach(([k])=>obj[k]=num('f_'+k));if(type==='bat'){if(obj.h>obj.ab)return alert('安打数は打数以下にしてください。');if(obj.pa<obj.ab)return alert('打席数は打数以上にしてください。');if(obj.d2+obj.d3+obj.hr>obj.h)return alert('長打の合計は安打数以下にしてください。')}db.records.push(obj);save();alert('成績を保存しました。')};
+document.getElementById('rankType').onchange=renderRanking;document.getElementById('advicePlayer').onchange=renderAdvice;
+document.getElementById('exportData').onclick=()=>{let blob=new Blob([JSON.stringify({version:1,exportedAt:new Date().toISOString(),data:db},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='草野球成績バックアップ_'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href)};
+document.getElementById('importButton').onclick=()=>document.getElementById('importFile').click();
+document.getElementById('importFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let j=JSON.parse(await f.text()),d=j.data||j;if(!Array.isArray(d.players)||!Array.isArray(d.games)||!Array.isArray(d.records)||d.players.length>100)throw Error('形式が正しくありません');if(!confirm('現在のデータを読み込んだデータで置き換えますか？'))return;db=d;save();alert('復元しました。')}catch(err){alert('読み込みに失敗しました：'+err.message)}e.target.value=''};
+document.getElementById('clearData').onclick=()=>{if(confirm('全データを削除します。この操作は取り消せません。')){db=blank();save()}};
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));if(b.dataset.tab==='entry')renderGames()});
+document.getElementById('gameDate').value=new Date().toISOString().slice(0,10);
+renderAll();
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</body></html>
